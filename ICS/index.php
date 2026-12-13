@@ -20,6 +20,7 @@ date_default_timezone_set('Asia/Manila');
 require_once __DIR__ . '/store.php';
 require_once __DIR__ . '/dashboard-attendance-data.php';
 
+app_send_security_headers();
 session_start();
 
 try {
@@ -771,7 +772,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login_btn'])) {
     } elseif (!empty($username) && !empty($password)) {
         $user = store_find_user_by_username($username);
 
-        if ($user && password_verify($password, $user['password'])) {
+        // Login throttling: 5 consecutive wrong passwords lock the account
+        // for 15 minutes (same policy as the Super Admin second password).
+        // The error stays generic so lock state is not leaked to attackers.
+        $login_locked = $user !== null
+            && !empty($user['login_locked_until'])
+            && strtotime((string)$user['login_locked_until']) > time();
+
+        if ($user && !$login_locked && password_verify($password, $user['password'])) {
+            if ((int)($user['login_failed_attempts'] ?? 0) > 0 || !empty($user['login_locked_until'])) {
+                store_update_user((string)$user['id'], [
+                    'login_failed_attempts' => 0,
+                    'login_locked_until' => null,
+                ]);
+            }
             if ($user['role'] === 'Super Admin') {
                 session_regenerate_id(true);
                 $_SESSION['pending_super_admin_id'] = (string)$user['id'];
@@ -789,6 +803,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login_btn'])) {
                 exit();
             }
         } else {
+            if ($user !== null && !$login_locked) {
+                $failed_attempts = min(5, (int)($user['login_failed_attempts'] ?? 0) + 1);
+                store_update_user((string)$user['id'], [
+                    'login_failed_attempts' => $failed_attempts,
+                    'login_locked_until' => $failed_attempts >= 5
+                        ? date('Y-m-d H:i:s', time() + 900)
+                        : ($user['login_locked_until'] ?? null),
+                ]);
+            }
             $login_error = "Maling username o password.";
         }
     } else {
@@ -831,9 +854,9 @@ $admin_mutation_actions = [
     'action_attendance_delete',
     'action_take_attendance',
     'action_onepass_member_sync',
+    'action_member_delete',
 ];
-$requested_mutation = array_intersect($admin_mutation_actions, array_keys($_POST)) !== []
-    || isset($_GET['action_member_delete']);
+$requested_mutation = array_intersect($admin_mutation_actions, array_keys($_POST)) !== [];
 
 if (!$is_admin && $requested_mutation) {
     http_response_code(403);
@@ -1153,9 +1176,16 @@ if (isset($_POST['action_event_checkin'])) {
 // OnePass sign-in, or linked via the officer-triggered directory sync).
 // There is deliberately no manual add-member handler anymore.
 
-// CRUD: Delete Member (document id == member_code)
-if (isset($_GET['action_member_delete'])) {
-    $id = is_string($_GET['action_member_delete']) ? trim($_GET['action_member_delete']) : '';
+// CRUD: Delete Member (document id == member_code). POST + CSRF only:
+// a state-changing GET would let any cross-site image tag delete members
+// from a logged-in officer's browser.
+if (isset($_POST['action_member_delete'])) {
+    $csrf_token = $_POST['csrf_token'] ?? '';
+    if (!is_string($csrf_token) || !hash_equals($_SESSION['csrf_token'] ?? '', $csrf_token)) {
+        http_response_code(403);
+        exit('Invalid security token. Please refresh the page and try again.');
+    }
+    $id = is_string($_POST['action_member_delete']) ? trim($_POST['action_member_delete']) : '';
     if ($id !== '') {
         store_delete_member_cascade($id);
     }

@@ -34,6 +34,36 @@ function store_now(): string
     return date('Y-m-d H:i:s');
 }
 
+/**
+ * Session cookie hardening + baseline security headers. Must be called
+ * BEFORE session_start(). Secure is set whenever the request is HTTPS
+ * (production); plain-HTTP localhost dev stays cookie-compatible with
+ * non-browser clients. SameSite=Lax still allows the top-level
+ * cross-site GET redirect back from OnePass.
+ */
+function app_send_security_headers(): void
+{
+    $is_https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    $secure = $is_https;
+
+    if (session_status() === PHP_SESSION_NONE) {
+        session_set_cookie_params([
+            'lifetime' => 0,
+            'path' => '/',
+            'secure' => $secure,
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+    }
+
+    header_remove('X-Powered-By');
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: SAMEORIGIN');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+    header('Permissions-Policy: camera=(self), microphone=()');
+}
+
 /* ------------------------------- Users ------------------------------- */
 
 function store_find_user_by_username(string $username): ?array

@@ -8,6 +8,7 @@ require_once __DIR__ . '/dashboard-attendance-data.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
+app_send_security_headers();
 session_start();
 
 try {

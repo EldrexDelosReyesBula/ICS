@@ -404,7 +404,11 @@
                     <td><?= $m['year_level'] !== null && $m['section'] !== null ? (int)$m['year_level'] . htmlspecialchars($m['section'], ENT_QUOTES, 'UTF-8') : 'Not set' ?></td>
                     <?php if ($is_admin): ?>
                     <td>
-                        <a href="index.php?page=members&action_member_delete=<?= rawurlencode((string)$m['member_code']) ?>" class="btn btn-danger" data-confirm="Sigurado ka bang gusto mong burahin ito?">Delete</a>
+                        <form method="POST" action="index.php?page=members" class="inline-action-form" data-confirm="Sigurado ka bang gusto mong burahin ito?">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
+                            <input type="hidden" name="action_member_delete" value="<?= htmlspecialchars((string)$m['member_code'], ENT_QUOTES, 'UTF-8') ?>">
+                            <button type="submit" class="btn btn-danger">Delete</button>
+                        </form>
                     </td>
                     <?php endif; ?>
                 </tr>
