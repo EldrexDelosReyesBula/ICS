@@ -378,7 +378,7 @@
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
                 <button type="submit" name="action_onepass_member_sync" class="btn">Sync OnePass Directory</button>
             </form>
-            <p>Requires <code>personal_access_token</code> in <code>onepass-config.php</code> and <code>onepass_integration_upgrade.sql</code>.</p>
+            <p>Requires <code>ONEPASS_PAT_TOKEN</code> in <code>.env</code> (or <code>personal_access_token</code> in <code>onepass-config.php</code>).</p>
         </div>
         <?php endif; ?>
 

@@ -67,7 +67,7 @@
             <?php endif; ?>
         <?php endif; ?>
         <?php if (!empty($onepass_trust_badge_url)): ?>
-            <p class="onepass-badge"><img src="<?= htmlspecialchars($onepass_trust_badge_url, ENT_QUOTES, 'UTF-8') ?>" alt="Verified by ICS OnePass" height="24" loading="lazy"></p>
+            <p class="onepass-badge"><img src="<?= htmlspecialchars($onepass_trust_badge_url, ENT_QUOTES, 'UTF-8') ?>" alt="Verified by ICS OnePass" height="24" loading="lazy" onerror="this.parentElement.style.display='none'"></p>
         <?php endif; ?>
         <p class="back-login"><a class="back-login-btn" href="index.php">Back to Login</a></p>
     </div>

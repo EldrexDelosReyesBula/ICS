@@ -27,6 +27,73 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/store.php';
 
+/**
+ * Load key/value pairs from a .env file (without external dependencies).
+ * Checks the project root (.env one level above ICS/) first, then __DIR__/.env.
+ */
+function onepass_load_env(?string $env_file = null): array
+{
+    $candidates = $env_file !== null
+        ? [$env_file]
+        : [dirname(__DIR__) . '/.env', __DIR__ . '/.env'];
+
+    $vars = [];
+    foreach ($candidates as $path) {
+        if (!is_string($path) || $path === '' || !is_file($path) || !is_readable($path)) {
+            continue;
+        }
+        $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        if (!is_array($lines)) {
+            continue;
+        }
+        foreach ($lines as $line) {
+            $trimmed = trim($line);
+            if ($trimmed === '' || str_starts_with($trimmed, '#')) {
+                continue;
+            }
+            if (str_starts_with($trimmed, 'export ')) {
+                $trimmed = trim(substr($trimmed, 7));
+            }
+            $eq_pos = strpos($trimmed, '=');
+            if ($eq_pos === false || $eq_pos === 0) {
+                continue;
+            }
+            $key = trim(substr($trimmed, 0, $eq_pos));
+            $value = trim(substr($trimmed, $eq_pos + 1));
+            if ($key === '') {
+                continue;
+            }
+            $len = strlen($value);
+            if ($len >= 2 && (($value[0] === '"' && $value[$len - 1] === '"') || ($value[0] === "'" && $value[$len - 1] === "'"))) {
+                $value = substr($value, 1, -1);
+            }
+            $vars[$key] = $value;
+        }
+        break;
+    }
+
+    return $vars;
+}
+
+/**
+ * Derive the local OAuth callback URL from the active HTTP request when
+ * ONEPASS_REDIRECT_URI is left blank in .env / onepass-config.php.
+ */
+function onepass_detect_redirect_uri(): string
+{
+    $host = is_string($_SERVER['HTTP_HOST'] ?? null) ? trim($_SERVER['HTTP_HOST']) : '';
+    $script = is_string($_SERVER['SCRIPT_NAME'] ?? null) ? trim($_SERVER['SCRIPT_NAME']) : '';
+    if ($host === '' || $script === '' || preg_match('/^[a-z0-9.-]+(?::\d{1,5})?$/i', $host) !== 1) {
+        return '';
+    }
+    $https = (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off')
+        || strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+    $scheme = $https ? 'https' : 'http';
+    $dir = str_replace('\\', '/', dirname($script));
+    $dir = ($dir === '/' || $dir === '.') ? '' : rtrim($dir, '/');
+    return $scheme . '://' . $host . $dir . '/index.php?action=onepass_callback';
+}
+
 function onepass_client_config(): array
 {
     static $cached = null;
@@ -41,7 +108,42 @@ function onepass_client_config(): array
         if (is_array($loaded)) {
             $config = $loaded;
         } else {
-            error_log('OnePass configuration must return an array; OnePass features are disabled.');
+            error_log('OnePass configuration must return an array; checking .env fallback.');
+        }
+    }
+
+    $env = onepass_load_env();
+    $env_get = static function (string $key) use ($env): string {
+        if (isset($env[$key]) && is_string($env[$key]) && trim($env[$key]) !== '') {
+            return trim($env[$key]);
+        }
+        $from_proc = $_ENV[$key] ?? $_SERVER[$key] ?? getenv($key);
+        return is_string($from_proc) ? trim($from_proc) : '';
+    };
+
+    $env_map = [
+        'ONEPASS_OIDC_CLIENT_ID' => 'client_id',
+        'ONEPASS_OIDC_CLIENT_SECRET' => 'client_secret',
+        'ONEPASS_REDIRECT_URI' => 'redirect_uri',
+        'ONEPASS_PAT_TOKEN' => 'personal_access_token',
+        'ONEPASS_BASE_URL' => 'base_url',
+        'ONEPASS_SCOPES' => 'scopes',
+        'ONEPASS_SERVICE_TOKEN' => 'service_token',
+        'ONEPASS_ORGANIZER_TOKEN' => 'organizer_token',
+        'ONEPASS_NOTIFICATION_CATEGORY' => 'notification_category',
+        'ONEPASS_ALLOW_OFFLINE_LINKED_QR' => 'allow_offline_linked_qr',
+    ];
+    foreach ($env_map as $env_key => $cfg_key) {
+        $val = $env_get($env_key);
+        if ($val !== '') {
+            $config[$cfg_key] = $val;
+        }
+    }
+
+    if (!is_string($config['redirect_uri'] ?? null) || trim((string)$config['redirect_uri']) === '') {
+        $detected_redirect = onepass_detect_redirect_uri();
+        if ($detected_redirect !== '') {
+            $config['redirect_uri'] = $detected_redirect;
         }
     }
 
@@ -64,13 +166,13 @@ function onepass_client_config(): array
         }
     }
     if (!$scopes_valid) {
-        // Standard Campus Application scopes (Scope Catalog): openid
-        // (mandatory), profile, email, student_id, avatar. The `qr` scope
-        // is intentionally NOT in this fallback: it requires administrator
-        // approval first, and requesting an unapproved scope can fail the
-        // whole authorize request. Opt in via onepass-config.php 'scopes'
-        // once the qr scope is approved in the Developer Console.
-        $scopes = 'openid profile email student_id avatar';
+        // Standard Campus Application scopes: openid (mandatory), profile,
+        // email, student_id. The `qr` scope is intentionally NOT in this
+        // fallback: it requires administrator approval first, and requesting
+        // an unapproved scope can fail the whole authorize request. Opt in
+        // via ONEPASS_SCOPES in .env (or onepass-config.php 'scopes') once
+        // the qr scope is approved in the Developer Console.
+        $scopes = 'openid profile email student_id';
     }
 
     $string = static function (string $key) use ($config): string {
@@ -979,7 +1081,7 @@ function onepass_fetch_member_directory(array $config): array
 {
     $token = $config['personal_access_token'];
     if ($token === '') {
-        throw new RuntimeException('OnePass directory sync is not configured. Set personal_access_token in onepass-config.php.');
+        throw new RuntimeException('OnePass directory sync is not configured. Set ONEPASS_PAT_TOKEN in .env (or personal_access_token in onepass-config.php).');
     }
 
     $records = [];
