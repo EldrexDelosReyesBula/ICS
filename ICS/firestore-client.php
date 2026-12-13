@@ -450,7 +450,15 @@ function fb_batch_query(array $specs): array
     if ($specs === []) {
         return [];
     }
-    if (!function_exists('curl_multi_init')) {
+    if (
+        !function_exists('curl_multi_init')
+        || !function_exists('curl_multi_exec')
+        || !function_exists('curl_multi_select')
+        || !function_exists('curl_multi_getcontent')
+        || !function_exists('curl_multi_add_handle')
+        || !function_exists('curl_multi_remove_handle')
+        || !function_exists('curl_multi_close')
+    ) {
         $out = [];
         foreach ($specs as $key => $spec) {
             $out[$key] = fb_query($spec[0], $spec[1] ?? [], $spec[2] ?? null, $spec[3] ?? null);
