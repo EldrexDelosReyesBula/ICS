@@ -44,3 +44,7 @@ google-services.json
 
 # Android Profiling
 *.hprof
+
+# Local deployment staging bundle (contains live .env & Firebase key)
+infinityfree-upload/
+infinityfree-upload.zip
