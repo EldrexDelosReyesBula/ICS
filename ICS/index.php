@@ -1277,6 +1277,51 @@ if (isset($_POST['action_user_update'])) {
     exit();
 }
 
+if (isset($_POST['action_change_own_password'])) {
+    $csrf_token = $_POST['csrf_token'] ?? '';
+    $password_target = (($_POST['password_target'] ?? 'primary') === 'second' && $is_super_admin) ? 'second' : 'primary';
+    $current_password = isset($_POST['current_password']) && is_string($_POST['current_password']) ? $_POST['current_password'] : '';
+    $new_password = isset($_POST['new_password']) && is_string($_POST['new_password']) ? $_POST['new_password'] : '';
+    $confirm_password = isset($_POST['confirm_password']) && is_string($_POST['confirm_password']) ? $_POST['confirm_password'] : '';
+    $min_length = $password_target === 'second' ? 12 : 8;
+
+    if (!is_string($csrf_token) || !hash_equals($_SESSION['csrf_token'], $csrf_token)) {
+        $_SESSION['msg_err'] = 'Invalid security token. Please refresh the page and try again.';
+    } elseif ($current_password === '' || $new_password === '' || $confirm_password === '') {
+        $_SESSION['msg_err'] = 'Please fill in your current password, new password, and confirmation.';
+    } elseif (strlen($new_password) < $min_length || strlen($new_password) > 4096) {
+        $_SESSION['msg_err'] = "New password must be between {$min_length} and 4096 characters.";
+    } elseif (!hash_equals($new_password, $confirm_password)) {
+        $_SESSION['msg_err'] = 'New password and confirmation do not match.';
+    } else {
+        $existing_hash = $password_target === 'second'
+            ? (string)($current_user['super_admin_password_hash'] ?? '')
+            : (string)($current_user['password'] ?? '');
+        $other_hash = $password_target === 'second'
+            ? (string)($current_user['password'] ?? '')
+            : (string)($current_user['super_admin_password_hash'] ?? '');
+
+        if ($existing_hash === '' || !password_verify($current_password, $existing_hash)) {
+            $_SESSION['msg_err'] = 'Current password is incorrect.';
+        } elseif ($is_super_admin && $other_hash !== '' && password_verify($new_password, $other_hash)) {
+            $_SESSION['msg_err'] = 'Super Admin primary and second passwords must be different.';
+        } else {
+            $field = $password_target === 'second' ? 'super_admin_password_hash' : 'password';
+            store_update_user((string)$current_user['id'], [
+                $field => password_hash($new_password, PASSWORD_DEFAULT),
+            ]);
+            session_regenerate_id(true);
+            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+            log_activity('Change Password', "Updated own {$password_target} password.");
+            $_SESSION['msg'] = $password_target === 'second'
+                ? 'Super Admin second password updated successfully.'
+                : 'Password updated successfully.';
+        }
+    }
+    header('Location: index.php?page=users');
+    exit();
+}
+
 // CRUD: Delete User
 if (isset($_POST['action_user_delete'])) {
     $csrf_token = $_POST['csrf_token'] ?? '';
