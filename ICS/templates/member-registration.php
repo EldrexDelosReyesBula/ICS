@@ -6,19 +6,25 @@
     <meta name="description" content="Create your ICS member profile with OnePass sign-in.">
     <link rel="icon" href="ics-logo.png">
     <title>New Member Registration - Digital Attendance System</title>
-    <link rel="stylesheet" href="assets/css/lyra.css?v=20261213-lyra1">
-    <link rel="stylesheet" href="assets/css/auth.css?v=20261213-lyra1">
-    <link rel="stylesheet" href="assets/css/member-registration.css?v=20261213-lyra1">
+    <link rel="stylesheet" href="assets/css/lyra.css?v=20261213-lyra2">
+    <link rel="stylesheet" href="assets/css/auth.css?v=20261213-lyra2">
+    <link rel="stylesheet" href="assets/css/member-registration.css?v=20261213-lyra2">
     <link rel="stylesheet" href="assets/css/onepass-button.css?v=20261213-official-btn">
 </head>
 <body>
     <div class="auth-shell auth-shell-single">
+        <header class="page-topbar">
+            <a class="page-topbar-brand" href="index.php">
+                <img src="ics-logo.png" alt="Integrated Computer Society logo">
+                <div>
+                    <strong>Integrated Computer Society</strong>
+                    <span>Member Registration</span>
+                </div>
+            </a>
+            <a class="page-topbar-back" href="index.php">← Back to Login</a>
+        </header>
         <main class="auth-panel">
             <div class="auth-panel-inner">
-                <div class="auth-kicker">
-                    <img src="ics-logo.png" alt="" aria-hidden="true">
-                    <span>ICS · Member registration</span>
-                </div>
                 <h2>New Member Registration</h2>
                 <?php if (!empty($onepass_error)): ?>
                     <div class="alert" role="alert"><?= htmlspecialchars($onepass_error, ENT_QUOTES, 'UTF-8') ?></div>
@@ -90,7 +96,6 @@
                 <?php if (!empty($onepass_trust_badge_url)): ?>
                     <p class="onepass-badge"><img src="<?= htmlspecialchars($onepass_trust_badge_url, ENT_QUOTES, 'UTF-8') ?>" alt="Verified by ICS OnePass" height="24" loading="lazy" onerror="this.parentElement.style.display='none'"></p>
                 <?php endif; ?>
-                <p class="back-login"><a class="back-login-btn" href="index.php">Back to Login</a></p>
             </div>
         </main>
     </div>

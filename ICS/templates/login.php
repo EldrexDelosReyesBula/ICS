@@ -6,9 +6,9 @@
     <meta name="description" content="Sign in to the ICS Digital Attendance System.">
     <link rel="icon" href="ics-logo.png">
     <title>Login - Digital Attendance System</title>
-    <link rel="stylesheet" href="assets/css/lyra.css?v=20261213-lyra1">
-    <link rel="stylesheet" href="assets/css/auth.css?v=20261213-lyra1">
-    <link rel="stylesheet" href="assets/css/login.css?v=20261213-lyra1">
+    <link rel="stylesheet" href="assets/css/lyra.css?v=20261213-lyra2">
+    <link rel="stylesheet" href="assets/css/auth.css?v=20261213-lyra2">
+    <link rel="stylesheet" href="assets/css/login.css?v=20261213-lyra2">
     <link rel="stylesheet" href="assets/css/onepass-button.css?v=20261213-official-btn">
 </head>
 <body>

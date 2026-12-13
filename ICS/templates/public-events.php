@@ -6,8 +6,8 @@
     <meta name="description" content="Upcoming ICS events that are open for registration.">
     <link rel="icon" href="ics-logo.png">
     <title>Upcoming Events - Digital Attendance System</title>
-    <link rel="stylesheet" href="assets/css/lyra.css?v=20261213-lyra1">
-    <link rel="stylesheet" href="assets/css/public-events.css?v=20261213-lyra1">
+    <link rel="stylesheet" href="assets/css/lyra.css?v=20261213-lyra2">
+    <link rel="stylesheet" href="assets/css/public-events.css?v=20261213-lyra2">
 </head>
 <body>
     <main class="events-page">

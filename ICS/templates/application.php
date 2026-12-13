@@ -9,8 +9,8 @@
     <title>Digital Attendance System</title>
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
     <script src="assets/js/onepass-qr.js?v=20261213-onepass-native"></script>
-    <link rel="stylesheet" href="assets/css/lyra.css?v=20261213-lyra1">
-    <link rel="stylesheet" href="assets/css/application.css?v=20261213-lyra1">
+    <link rel="stylesheet" href="assets/css/lyra.css?v=20261213-lyra2">
+    <link rel="stylesheet" href="assets/css/application.css?v=20261213-lyra2">
     <link rel="stylesheet" href="assets/css/onepass-button.css?v=20261213-official-btn">
 </head>
 <body>
