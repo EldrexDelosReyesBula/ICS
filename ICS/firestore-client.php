@@ -96,24 +96,51 @@ function fb_is_configured(): bool
     return $config['project_id'] !== '' && fb_service_account() !== null;
 }
 
+function fb_cache_dir(): ?string
+{
+    static $dir = null;
+    static $checked = false;
+    if ($checked) {
+        return $dir;
+    }
+    $checked = true;
+    foreach ([sys_get_temp_dir(), '/home/tmp'] as $candidate) {
+        if (is_string($candidate) && $candidate !== '' && @is_dir($candidate) && @is_writable($candidate)) {
+            $dir = rtrim($candidate, '/\\');
+            return $dir;
+        }
+    }
+    return null;
+}
+
 function fb_access_token(): ?string
 {
+    static $mem_token = null;
+    static $mem_expires = 0;
+    $now = time();
+    if ($mem_token !== null && $mem_expires > $now + 120) {
+        return $mem_token;
+    }
+
     $account = fb_service_account();
     if ($account === null) {
         return null;
     }
 
     $project = fb_config()['project_id'];
-    $cache_file = sys_get_temp_dir() . DIRECTORY_SEPARATOR
-        . 'ics_firebase_token_' . substr(hash('sha256', $project . '|' . $account['client_email']), 0, 16) . '.json';
-    $now = time();
-    if (is_file($cache_file) && is_readable($cache_file)) {
-        $cached = json_decode((string)file_get_contents($cache_file), true);
+    $cache_dir = fb_cache_dir();
+    $cache_file = $cache_dir !== null
+        ? $cache_dir . DIRECTORY_SEPARATOR . 'ics_firebase_token_' . substr(hash('sha256', $project . '|' . $account['client_email']), 0, 16) . '.json'
+        : null;
+    if ($cache_file !== null && @is_file($cache_file) && @is_readable($cache_file)) {
+        $cached = json_decode((string)@file_get_contents($cache_file), true);
         if (is_array($cached)
             && is_string($cached['access_token'] ?? null)
             && (int)($cached['expires_at'] ?? 0) > $now + 120
         ) {
-            return $cached['access_token'];
+            $mem_token = $cached['access_token'];
+            $mem_expires = (int)$cached['expires_at'];
+            return $mem_token;
         }
     }
 
@@ -148,16 +175,22 @@ function fb_access_token(): ?string
     }
 
     $expires_in = (int)($result['body']['expires_in'] ?? 3600);
-    @file_put_contents($cache_file, json_encode([
-        'access_token' => $token,
-        'expires_at' => $now + max(60, $expires_in),
-    ]), LOCK_EX);
+    $expires_at = $now + max(60, $expires_in);
+    $mem_token = $token;
+    $mem_expires = $expires_at;
+    if ($cache_file !== null) {
+        @file_put_contents($cache_file, json_encode([
+            'access_token' => $token,
+            'expires_at' => $expires_at,
+        ]), LOCK_EX);
+    }
     return $token;
 }
 
 /** Low-level JSON HTTP call; never throws (see file header). */
 function fb_http_json(string $url, ?string $post_body, array $headers, bool $auth = true, string $method = '', int $timeout = 15): array
 {
+    static $shared_curl = null;
     if (!function_exists('curl_init')) {
         return ['status' => 0, 'body' => [], 'transport_error' => 'The PHP cURL extension is not available.'];
     }
@@ -169,11 +202,20 @@ function fb_http_json(string $url, ?string $post_body, array $headers, bool $aut
         $headers[] = 'Authorization: Bearer ' . $token;
     }
 
-    $curl = curl_init($url);
+    // Reuse one cURL handle for Keep-Alive / HTTP/2 connection pooling
+    // across sequential Firestore queries on hosts without curl_multi.
+    if ($shared_curl === null) {
+        $shared_curl = curl_init();
+    } else {
+        curl_reset($shared_curl);
+    }
+    $curl = $shared_curl;
     if ($curl === false) {
+        $shared_curl = null;
         return ['status' => 0, 'body' => [], 'transport_error' => 'Could not initialize the Firebase request.'];
     }
     $options = [
+        CURLOPT_URL => $url,
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_CONNECTTIMEOUT => 5,
         CURLOPT_TIMEOUT => $timeout,
@@ -192,14 +234,12 @@ function fb_http_json(string $url, ?string $post_body, array $headers, bool $aut
         $options[CURLOPT_POSTFIELDS] = $post_body;
     }
     if (!curl_setopt_array($curl, $options)) {
-        curl_close($curl);
         return ['status' => 0, 'body' => [], 'transport_error' => 'Could not configure the Firebase request.'];
     }
 
     $response = curl_exec($curl);
     $http_status = (int)curl_getinfo($curl, CURLINFO_HTTP_CODE);
     $curl_error = $response === false ? curl_error($curl) : '';
-    curl_close($curl);
 
     if (!is_string($response)) {
         error_log('Firebase request failed: ' . $curl_error);
@@ -308,9 +348,11 @@ function fb_ping(): void
     // One round-trip per request is wasteful; cache a successful probe
     // for a minute (failures are never cached, so fixing the config or
     // enabling the API is picked up immediately).
-    $ping_cache = sys_get_temp_dir() . DIRECTORY_SEPARATOR
-        . 'ics_firebase_ping_' . substr(hash('sha256', fb_config()['project_id'] . '|' . fb_config()['database_id']), 0, 16) . '.txt';
-    if (@is_file($ping_cache) && (time() - (int)@filemtime($ping_cache)) < 60) {
+    $cache_dir = fb_cache_dir();
+    $ping_cache = $cache_dir !== null
+        ? $cache_dir . DIRECTORY_SEPARATOR . 'ics_firebase_ping_' . substr(hash('sha256', fb_config()['project_id'] . '|' . fb_config()['database_id']), 0, 16) . '.txt'
+        : null;
+    if ($ping_cache !== null && @is_file($ping_cache) && (time() - (int)@filemtime($ping_cache)) < 300) {
         return;
     }
     $result = fb_http_json(
@@ -331,7 +373,9 @@ function fb_ping(): void
             . 'then check the service account permissions.'
         );
     }
-    @file_put_contents($ping_cache, 'ok', LOCK_EX);
+    if ($ping_cache !== null) {
+        @file_put_contents($ping_cache, 'ok', LOCK_EX);
+    }
 }
 
 /** @return array{status:int, body:array, transport_error:?string} */

@@ -1492,8 +1492,7 @@ if ($page === 'dashboard') {
             ['attendance_date', 'LESS_THAN_OR_EQUAL', $today_key],
         ], null, null],
         'events' => ['events', [], ['event_date', 'DESCENDING'], null],
-        'pending_regs' => ['event_registrations', [['approval_status', 'EQUAL', 'Pending']], null, null],
-        'approved_regs' => ['event_registrations', [['approval_status', 'EQUAL', 'Approved']], null, null],
+        'all_regs' => ['event_registrations', [], null, null],
     ]);
     $members_for_counts = $dashboard_batch['members'];
     $total_members = count($members_for_counts);
@@ -1530,14 +1529,15 @@ if ($page === 'dashboard') {
     $event_registrations = 0;
     $approved_event_registrations = 0;
     $pending_event_approvals = 0;
-    foreach ($dashboard_batch['pending_regs'] as $pending_registration) {
-        if (isset($upcoming_event_id_set[(string)($pending_registration['event_id'] ?? '')])) {
+    foreach ($dashboard_batch['all_regs'] as $reg_row) {
+        if (!isset($upcoming_event_id_set[(string)($reg_row['event_id'] ?? '')])) {
+            continue;
+        }
+        $reg_status = (string)($reg_row['approval_status'] ?? '');
+        if ($reg_status === 'Pending') {
             $event_registrations++;
             $pending_event_approvals++;
-        }
-    }
-    foreach ($dashboard_batch['approved_regs'] as $approved_registration) {
-        if (isset($upcoming_event_id_set[(string)($approved_registration['event_id'] ?? '')])) {
+        } elseif ($reg_status === 'Approved') {
             $event_registrations++;
             $approved_event_registrations++;
         }
@@ -1548,25 +1548,21 @@ if ($page === 'dashboard') {
     // One parallel batch instead of per-event count queries.
     $events_batch = fb_batch_query([
         'events' => ['events', [], ['event_date', 'DESCENDING'], null],
-        'pending_regs' => ['event_registrations', [['approval_status', 'EQUAL', 'Pending']], null, null],
-        'approved_regs' => ['event_registrations', [['approval_status', 'EQUAL', 'Approved']], null, null],
         'all_regs' => ['event_registrations', [], null, null],
     ]);
     $reg_counts = [];
     $pending_counts = [];
     $checked_counts = [];
-    foreach ($events_batch['pending_regs'] as $pending_row) {
-        $eid = (string)($pending_row['event_id'] ?? '');
-        $reg_counts[$eid] = ($reg_counts[$eid] ?? 0) + 1;
-        $pending_counts[$eid] = ($pending_counts[$eid] ?? 0) + 1;
-    }
-    foreach ($events_batch['approved_regs'] as $approved_row) {
-        $eid = (string)($approved_row['event_id'] ?? '');
-        $reg_counts[$eid] = ($reg_counts[$eid] ?? 0) + 1;
-    }
-    foreach ($events_batch['all_regs'] as $any_row) {
-        if (($any_row['checked_in_at'] ?? null) !== null) {
-            $eid = (string)($any_row['event_id'] ?? '');
+    foreach ($events_batch['all_regs'] as $reg_row) {
+        $eid = (string)($reg_row['event_id'] ?? '');
+        $reg_status = (string)($reg_row['approval_status'] ?? '');
+        if ($reg_status === 'Pending') {
+            $reg_counts[$eid] = ($reg_counts[$eid] ?? 0) + 1;
+            $pending_counts[$eid] = ($pending_counts[$eid] ?? 0) + 1;
+        } elseif ($reg_status === 'Approved') {
+            $reg_counts[$eid] = ($reg_counts[$eid] ?? 0) + 1;
+        }
+        if (($reg_row['checked_in_at'] ?? null) !== null) {
             $checked_counts[$eid] = ($checked_counts[$eid] ?? 0) + 1;
         }
     }
