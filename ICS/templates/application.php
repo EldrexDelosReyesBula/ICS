@@ -549,7 +549,7 @@
                         <div class="card-header">
                             <div>
                                 <h3>OnePass Member Sync</h3>
-                                <p>Student members are OnePass-only: a member record is auto-created when a student first signs in with OnePass. Share the sign-in page (<span class="mono">index.php?action=register_member</span>), or sync the directory here to link existing records to OnePass serials so OnePass QR codes resolve at check-in.</p>
+                                <p>Link existing member records to their OnePass serials, or open the student sign-in page.</p>
                             </div>
                         </div>
                         <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
@@ -559,7 +559,6 @@
                                 <button type="submit" name="action_onepass_member_sync" class="btn btn-outline">Sync OnePass Directory</button>
                             </form>
                         </div>
-                        <p class="table-note">Requires <span class="mono">ONEPASS_PAT_TOKEN</span> in <span class="mono">.env</span> (or <span class="mono">personal_access_token</span> in <span class="mono">onepass-config.php</span>).</p>
                     </div>
                     <?php endif; ?>
 
