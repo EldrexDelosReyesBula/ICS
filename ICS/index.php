@@ -20,6 +20,16 @@ date_default_timezone_set('Asia/Manila');
 require_once __DIR__ . '/store.php';
 require_once __DIR__ . '/dashboard-attendance-data.php';
 
+set_exception_handler(static function (Throwable $e): void {
+    error_log('Unhandled exception: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
+    if (!headers_sent()) {
+        http_response_code(500);
+        header('Content-Type: text/plain; charset=UTF-8');
+    }
+    echo 'Application error: ' . $e->getMessage();
+    exit();
+});
+
 app_send_security_headers();
 session_start();
 
