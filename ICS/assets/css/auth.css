@@ -265,6 +265,26 @@ body {
   color: var(--accent-foreground) !important;
 }
 
+.onepass-primary-cta {
+  margin: 0 0 18px;
+}
+
+.onepass-primary-cta .onepass-btn {
+  width: 100%;
+  min-height: 46px;
+  justify-content: center;
+}
+
+.member-quick-links {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+
+.member-quick-links .member-option-link {
+  margin-top: 0;
+}
+
 .onepass-badge {
   margin: 22px 0 0;
   text-align: center;
@@ -312,29 +332,48 @@ body {
 @media (max-width: 900px) {
   .auth-shell {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
   }
 
   .auth-brand {
-    padding: 22px 24px;
+    padding: 20px 22px;
   }
 
   .auth-brand-body {
-    margin-top: 26px;
+    margin-top: 20px;
     padding-top: 0;
   }
 
   .auth-brand-body h2 {
-    font-size: 24px;
+    font-size: 22px;
   }
 
   .auth-brand-list,
   .auth-brand-foot {
     display: none;
   }
+
+  .auth-panel {
+    justify-content: flex-start;
+    padding: 26px 22px 32px;
+  }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 600px) {
   .auth-panel {
-    padding: 24px 20px 28px;
+    padding: 22px 18px 28px;
+  }
+
+  .auth-panel input,
+  .auth-panel select,
+  .auth-panel textarea {
+    font-size: 16px;
+  }
+
+  .onepass-btn,
+  .back-login-btn {
+    width: 100%;
+    min-height: 46px;
+    justify-content: center;
   }
 }
