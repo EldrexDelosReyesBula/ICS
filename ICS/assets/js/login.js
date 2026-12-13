@@ -1,3 +1,18 @@
+document.querySelectorAll('[data-password-toggle]').forEach(function (toggle) {
+    toggle.addEventListener('click', function () {
+        const input = document.getElementById(toggle.getAttribute('data-password-toggle'));
+        if (!input) {
+            return;
+        }
+        const showing = input.type === 'password';
+        input.type = showing ? 'text' : 'password';
+        toggle.textContent = showing ? 'Hide' : 'Show';
+        toggle.setAttribute('aria-pressed', showing ? 'true' : 'false');
+        toggle.setAttribute('aria-label', showing ? 'Hide password' : 'Show password');
+        input.focus();
+    });
+});
+
 const loginForm = document.getElementById('login-form');
 if (loginForm) {
     loginForm.addEventListener('submit', function () {
@@ -6,40 +21,46 @@ if (loginForm) {
     });
 }
 
-const memberDrawerToggle = document.querySelector('.member-drawer-toggle');
-const memberDrawer = document.getElementById('member-drawer');
-const memberDrawerClose = document.querySelector('.member-drawer-close');
+const drawerToggle = document.querySelector('.member-drawer-toggle');
+const drawerTargetId = drawerToggle ? drawerToggle.getAttribute('aria-controls') : '';
+const drawer = drawerTargetId ? document.getElementById(drawerTargetId) : null;
+const drawerClose = drawer ? drawer.querySelector('.member-drawer-close') : null;
 
-if (memberDrawerToggle && memberDrawer && memberDrawerClose) {
-    function closeMemberDrawer() {
-        memberDrawer.classList.remove('is-open');
-        memberDrawer.setAttribute('aria-hidden', 'true');
-        memberDrawer.inert = true;
-        memberDrawerToggle.setAttribute('aria-expanded', 'false');
-        memberDrawerToggle.focus();
+if (drawerToggle && drawer && drawerClose) {
+    function closeDrawer() {
+        drawer.classList.remove('is-open');
+        drawer.setAttribute('aria-hidden', 'true');
+        drawer.inert = true;
+        drawerToggle.setAttribute('aria-expanded', 'false');
+        drawerToggle.focus();
     }
 
-    function openMemberDrawer() {
-        memberDrawer.inert = false;
-        memberDrawer.setAttribute('aria-hidden', 'false');
-        memberDrawerToggle.setAttribute('aria-expanded', 'true');
+    function openDrawer() {
+        drawer.inert = false;
+        drawer.setAttribute('aria-hidden', 'false');
+        drawerToggle.setAttribute('aria-expanded', 'true');
         window.requestAnimationFrame(function () {
-            memberDrawer.classList.add('is-open');
-            memberDrawerClose.focus();
+            drawer.classList.add('is-open');
+            const firstInput = drawer.querySelector('input:not([type="hidden"])');
+            if (firstInput) {
+                firstInput.focus();
+            } else {
+                drawerClose.focus();
+            }
         });
     }
 
-    memberDrawerToggle.addEventListener('click', function () {
-        if (memberDrawerToggle.getAttribute('aria-expanded') === 'true') {
-            closeMemberDrawer();
+    drawerToggle.addEventListener('click', function () {
+        if (drawerToggle.getAttribute('aria-expanded') === 'true') {
+            closeDrawer();
         } else {
-            openMemberDrawer();
+            openDrawer();
         }
     });
-    memberDrawerClose.addEventListener('click', closeMemberDrawer);
+    drawerClose.addEventListener('click', closeDrawer);
     document.addEventListener('keydown', function (event) {
-        if (event.key === 'Escape' && memberDrawerToggle.getAttribute('aria-expanded') === 'true') {
-            closeMemberDrawer();
+        if (event.key === 'Escape' && drawerToggle.getAttribute('aria-expanded') === 'true') {
+            closeDrawer();
         }
     });
 }
