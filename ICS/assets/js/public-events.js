@@ -10,9 +10,15 @@ const eventList = document.getElementById('event-list');
             container.append(detail);
         }
 
+        const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
         function formatEventDate(value) {
             const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value));
-            return match ? `${match[2]}/${match[3]}/${match[1]}` : String(value);
+            if (!match) {
+                return String(value);
+            }
+            const month = MONTHS[Number(match[2]) - 1];
+            return month ? `${month} ${Number(match[3])}, ${match[1]}` : String(value);
         }
 
         function renderEvent(event) {
@@ -59,6 +65,18 @@ const eventList = document.getElementById('event-list');
             const capacity = document.createElement('div');
             capacity.className = 'event-capacity';
             capacity.textContent = `${availableSlots} slot(s) available · Kailangan ng officer approval`;
+            const slotLimit = Number(event.slot_limit);
+            const registeredCount = Number(event.registration_count);
+            if (Number.isInteger(slotLimit) && slotLimit > 0
+                && Number.isInteger(registeredCount) && registeredCount >= 0) {
+                const bar = document.createElement('span');
+                bar.className = 'capacity-bar';
+                const fill = document.createElement('span');
+                fill.className = 'capacity-fill';
+                fill.style.width = `${Math.min(100, Math.round((registeredCount / slotLimit) * 100))}%`;
+                bar.append(fill);
+                capacity.append(bar);
+            }
             details.append(capacity);
             card.append(details);
 

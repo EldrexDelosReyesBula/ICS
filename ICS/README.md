@@ -34,7 +34,7 @@ The app loads the `html5-qrcode` 2.3.8 browser library from `unpkg.com` for came
 | `index.php` | Main application controller: authentication, request handling, database operations, and routing |
 | `api.php` | Same-origin JSON API for event listings, registrations, rosters, and check-ins |
 | `templates/` | PHP view templates for login, public registration, public events, and the signed-in application |
-| `assets/css/` | Separate stylesheets for public forms, login, public events, and the signed-in application |
+| `assets/css/` | Lyra design system (`lyra.css` tokens/components + `auth.css` public shell) and separate stylesheets for public forms, login, public events, and the signed-in application |
 | `assets/js/` | Separate browser scripts for public event listings, login feedback, event check-in, QR scanning, confirmations, and printing |
 | `config.example.php` | Legacy MySQL configuration template from the pre-Firebase database; no longer used by the app (kept for reference) |
 | `firebase-config.example.php` | Firebase configuration template; copy to `firebase-config.php` (project id, storage bucket, service account key path) |
@@ -115,7 +115,7 @@ The `firestore-seed.php` CLI creates `admin` as the Super Admin (default passwor
 
 ### Login and navigation
 
-The app uses a white-and-red visual theme across the public forms, event directory, and signed-in application. The login screen keeps its original centered dark card and animated ICS logo, with a pale-pink-to-red background gradient and red accents. A side tab opens an animated **For Members** drawer with the official **Sign in with OnePass** button (direct SSO entry) plus **New to the org**, **Sign up for an event**, and **View upcoming events** links without requiring a system account. The drawer closes using its close button, the backdrop, or Escape. After login, the app shows a logo loading overlay, then the shared application header, navigation, and dashboard.
+The app uses the **Lyra** design system (`assets/css/lyra.css`): shadcn-style design tokens (background/card/primary/border/ring), sharp zero-radius geometry, 1px borders, monospace micro-labels and data, generous whitespace, and a light theme that follows `prefers-color-scheme` into a dark scheme. The signed-in app uses a dark sidebar shell with a sticky topbar (collapsing to a horizontal nav strip on small screens) and labelled page headers. The login screen is a split brand/form panel with the ICS dragon artwork; a **For Members** accordion under the form holds the official **Sign in with OnePass** button (direct SSO entry) plus **New to the org**, **Sign up for an event**, and **View upcoming events** links without requiring a system account. The drawer closes using its close button or Escape. Destructive actions use an accessible confirmation dialog (`assets/js/ui-actions.js`, native `confirm` fallback), and event rows offer a copy-link action. After login, the app shows a logo loading overlay, then the application shell and dashboard.
 
 Navigation links lead to the following screens:
 
