@@ -1,5 +1,5 @@
 Options -Indexes
 
-<FilesMatch "^(.*\.sql|config(\.example)?\.php|onepass-config(\.example)?\.php|firebase-config\.php|.*firebase-adminsdk.*\.json)$">
+<FilesMatch "^(\.env|.*\.sql|config(\.example)?\.php|onepass-config(\.example)?\.php|firebase-config\.php|firebase-service-account\.json|.*firebase-adminsdk.*\.json)$">
     Require all denied
 </FilesMatch>
