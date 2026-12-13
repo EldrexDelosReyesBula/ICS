@@ -68,7 +68,21 @@ function app_send_security_headers(): void
 
 function store_find_user_by_username(string $username): ?array
 {
-    return fb_find_by('users', 'username', $username);
+    $user = fb_find_by('users', 'username', $username);
+    if ($user !== null || $username === '') {
+        return $user;
+    }
+    // Firestore equality is case-sensitive, but usernames are routinely
+    // typed with different casing ("Admin" vs "admin"). Fall back to a
+    // case-insensitive scan (the users collection is small) so the
+    // canonical stored username is used for the session.
+    foreach (store_list_users() as $candidate) {
+        if (isset($candidate['username'])
+            && strcasecmp((string)$candidate['username'], $username) === 0) {
+            return $candidate;
+        }
+    }
+    return null;
 }
 
 function store_find_user_by_id(string $id): ?array
