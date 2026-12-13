@@ -463,6 +463,14 @@ function fb_batch_query(array $specs): array
     }
 
     $multi = curl_multi_init();
+    if ($multi === false) {
+        $out = [];
+        foreach ($specs as $key => $spec) {
+            $out[$key] = fb_query($spec[0], $spec[1] ?? [], $spec[2] ?? null, $spec[3] ?? null);
+        }
+        return $out;
+    }
+
     $handles = [];
     foreach ($specs as $key => $spec) {
         $structured = fb_build_structured_query($spec[0], $spec[1] ?? [], $spec[2] ?? null, $spec[3] ?? null);
@@ -473,6 +481,8 @@ function fb_batch_query(array $specs): array
             CURLOPT_POSTFIELDS => json_encode(['structuredQuery' => $structured], JSON_UNESCAPED_SLASHES),
             CURLOPT_CONNECTTIMEOUT => 5,
             CURLOPT_TIMEOUT => 25,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_HTTPHEADER => [
                 'Accept: application/json',
                 'Content-Type: application/json',
@@ -492,7 +502,7 @@ function fb_batch_query(array $specs): array
     } while ($running > 0 && $status === CURLM_OK);
 
     $out = [];
-    $failed = false;
+    $failed_keys = [];
     foreach ($handles as $key => $curl) {
         $response = curl_multi_getcontent($curl);
         $http_status = (int)curl_getinfo($curl, CURLINFO_HTTP_CODE);
@@ -503,15 +513,19 @@ function fb_batch_query(array $specs): array
             $detail = is_array($decoded) && is_string($decoded['error']['message'] ?? null)
                 ? (string)$decoded['error']['message'] : '';
             error_log('Firestore batch query failed (HTTP ' . $http_status . ') for ' . $key . ': ' . $detail);
-            $failed = true;
+            $failed_keys[] = $key;
             continue;
         }
         $out[$key] = fb_decode_query_rows($decoded);
     }
     curl_multi_close($multi);
 
-    if ($failed) {
-        throw new RuntimeException('The database query could not be completed.');
+    // Some shared hosts (e.g. InfinityFree) throttle or block concurrent
+    // curl_multi handles; fall back to sequential fb_query() for any failed
+    // keys before giving up.
+    foreach ($failed_keys as $key) {
+        $spec = $specs[$key];
+        $out[$key] = fb_query($spec[0], $spec[1] ?? [], $spec[2] ?? null, $spec[3] ?? null);
     }
     return $out;
 }
