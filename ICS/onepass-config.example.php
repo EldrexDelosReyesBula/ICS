@@ -18,9 +18,12 @@ return [
     'base_url' => 'https://onepass-gdbe.onrender.com',
 
     // Request ONLY scopes approved for this application in the Developer
-    // Console. Unapproved scope requests are blocked and audited by OnePass.
-    // Current verified flow uses the standard campus scopes below.
-    'scopes' => 'openid profile email student_id',
+    // Console. Unapproved scope requests are blocked and audited by OnePass
+    // (an unapproved scope can fail the whole authorize request, so do not
+    // enable `qr` here until an administrator has approved it).
+    // openid (mandatory), profile, email, student_id, avatar are standard;
+    // qr requires administrator review with a justification.
+    'scopes' => 'openid profile email student_id avatar qr',
 
     // Optional, each enables one native feature; leave '' to disable it:
     // Developer personal access token (Developer Console). Enables the

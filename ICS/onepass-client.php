@@ -64,10 +64,13 @@ function onepass_client_config(): array
         }
     }
     if (!$scopes_valid) {
-        // Standard Campus Application scopes (Scope Catalog). Never request a
-        // scope the app has not been approved for: OnePass blocks and audits
-        // unapproved scope requests.
-        $scopes = 'openid profile email student_id';
+        // Standard Campus Application scopes (Scope Catalog): openid
+        // (mandatory), profile, email, student_id, avatar. The `qr` scope
+        // is intentionally NOT in this fallback: it requires administrator
+        // approval first, and requesting an unapproved scope can fail the
+        // whole authorize request. Opt in via onepass-config.php 'scopes'
+        // once the qr scope is approved in the Developer Console.
+        $scopes = 'openid profile email student_id avatar';
     }
 
     $string = static function (string $key) use ($config): string {
@@ -301,7 +304,8 @@ function onepass_session_keys(): array
     return [
         'onepass_student_id', 'onepass_sub', 'onepass_member_number', 'onepass_email',
         'onepass_name', 'onepass_course', 'onepass_year_level', 'onepass_section_raw',
-        'onepass_photo_url', 'onepass_access_token', 'onepass_refresh_token',
+        'onepass_photo_url', 'onepass_qr_payload', 'onepass_qr_signature_verified',
+        'onepass_access_token', 'onepass_refresh_token',
         'onepass_token_expires_at',
     ];
 }
@@ -333,6 +337,7 @@ function onepass_session_claims(): array
         'year_level' => 'onepass_year_level',
         'section' => 'onepass_section_raw',
         'photo_url' => 'onepass_photo_url',
+        'qr_payload' => 'onepass_qr_payload',
     ];
     foreach ($map as $claim => $session_key) {
         if (is_string($_SESSION[$session_key] ?? null) && $_SESSION[$session_key] !== '') {
@@ -368,10 +373,23 @@ function onepass_store_session_claims(array $user_info, array $token_response): 
     $_SESSION['onepass_course'] = $text('course', 200);
     $_SESSION['onepass_year_level'] = $text('year_level', 100);
     $_SESSION['onepass_section_raw'] = $text('section', 100);
+    // avatar scope: claims are documented as photo_url (some responses use
+    // the OIDC-standard picture claim instead) — accept either.
     $photo_url = $text('photo_url', 500);
+    if ($photo_url === '') {
+        $photo_url = $text('picture', 500);
+    }
     $_SESSION['onepass_photo_url'] = $photo_url !== '' && filter_var($photo_url, FILTER_VALIDATE_URL) !== false
         ? $photo_url
         : '';
+
+    // qr scope (only present when approved): the signed verify payload for
+    // this student's Digital ID QR. Kept server-side in the session so
+    // API clients can submit it as onepass_query/onepass_sig without the
+    // student re-scanning their QR. The server still verifies it live at
+    // the gate; the claim alone never grants check-in.
+    $_SESSION['onepass_qr_payload'] = $text('qr_payload', 2000);
+    $_SESSION['onepass_qr_signature_verified'] = ($user_info['signature_verified'] ?? false) === true;
 
     $access_token = $token_response['access_token'] ?? null;
     $_SESSION['onepass_access_token'] = is_string($access_token) ? $access_token : '';
