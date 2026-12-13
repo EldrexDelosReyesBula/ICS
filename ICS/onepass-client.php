@@ -35,11 +35,11 @@ function onepass_load_env(?string $env_file = null): array
 {
     $candidates = $env_file !== null
         ? [$env_file]
-        : [dirname(__DIR__) . '/.env', __DIR__ . '/.env'];
+        : [__DIR__ . '/.env', dirname(__DIR__) . '/.env'];
 
     $vars = [];
     foreach ($candidates as $path) {
-        if (!is_string($path) || $path === '' || !is_file($path) || !is_readable($path)) {
+        if (!is_string($path) || $path === '' || !@is_file($path) || !@is_readable($path)) {
             continue;
         }
         $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);

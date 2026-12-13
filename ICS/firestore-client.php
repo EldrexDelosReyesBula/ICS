@@ -310,7 +310,7 @@ function fb_ping(): void
     // enabling the API is picked up immediately).
     $ping_cache = sys_get_temp_dir() . DIRECTORY_SEPARATOR
         . 'ics_firebase_ping_' . substr(hash('sha256', fb_config()['project_id'] . '|' . fb_config()['database_id']), 0, 16) . '.txt';
-    if (is_file($ping_cache) && (time() - (int)filemtime($ping_cache)) < 60) {
+    if (@is_file($ping_cache) && (time() - (int)@filemtime($ping_cache)) < 60) {
         return;
     }
     $result = fb_http_json(
@@ -418,19 +418,20 @@ function fb_decode_query_rows(array $body): array
 function fb_query(string $collection, array $filters = [], ?array $order_by = null, ?int $limit = null): array
 {
     $structured = fb_build_structured_query($collection, $filters, $order_by, $limit);
-    $result = fb_http_json(
-        fb_documents_url() . ':runQuery',
-        json_encode(['structuredQuery' => $structured], JSON_UNESCAPED_SLASHES),
-        ['Content-Type: application/json'],
-        true,
-        'POST',
-        20
-    );
+    $payload = json_encode(['structuredQuery' => $structured], JSON_UNESCAPED_SLASHES);
+    $url = fb_documents_url() . ':runQuery';
+    $result = fb_http_json($url, $payload, ['Content-Type: application/json'], true, 'POST', 20);
+    if ($result['transport_error'] !== null) {
+        $result = fb_http_json($url, $payload, ['Content-Type: application/json'], true, 'POST', 20);
+    }
     if ($result['transport_error'] !== null || $result['status'] < 200 || $result['status'] >= 300) {
         $detail = is_string($result['body']['error']['message'] ?? null)
             ? (string)$result['body']['error']['message'] : '';
-        error_log('Firestore query failed (HTTP ' . $result['status'] . '): ' . $detail);
-        throw new RuntimeException('The database query could not be completed.');
+        $reason = $result['transport_error'] !== null
+            ? $result['transport_error']
+            : ('HTTP ' . $result['status'] . ($detail !== '' ? ': ' . $detail : ''));
+        error_log('Firestore query failed (' . $reason . ')');
+        throw new RuntimeException('The database query could not be completed (' . $reason . ').');
     }
 
     return fb_decode_query_rows($result['body']);
